@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NCB Data Processor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #5f72bd 0%, #9b23ea 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            background: #f8f9fa;
+            border: 2px dashed #dee2e6;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-section:hover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .upload-section.dragging {
+            border-color: #667eea;
+            background: #e8edff;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e063 100%);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #feca57 100%);
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 20px;
+            background: #e8f5e9;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .file-info.active {
+            display: block;
+        }
+
+        .status-message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .status-message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .status-message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e9ecef;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .progress-bar.active {
+            display: block;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .stat-card p {
+            opacity: 0.9;
+        }
+
+        .instructions {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+
+        .instructions h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+            color: #856404;
+        }
+
+        .instructions li {
+            margin: 5px 0;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .processing {
+            animation: pulse 1s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 NCB Data Processor</h1>
+            <p>Process New Car Business, Cancellation, and Reinstatement Data</p>
+        </div>
+        
+        <div class="content">
+            <div class="instructions">
+                <h3>📋 Instructions:</h3>
+                <ul>
+                    <li>Upload your Excel file (e.g., "20250731 Production Summary FINAL.xlsx")</li>
+                    <li>The system will extract data where sum of Admin 3, 4, 9, 10 amounts > 0</li>
+                    <li>Dataset 1: New Business (NB) transactions with activation dates</li>
+                    <li>Dataset 2: Cancellation (C) and Reinstatement (R) transactions</li>
+                    <li>Download the processed data as separate Excel files</li>
+                </ul>
+            </div>
+
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-icon">📁</div>
+                <h2>Upload Excel File</h2>
+                <p>Click to browse or drag and drop your Excel file here</p>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+                <button class="btn" onclick="document.getElementById('fileInput').click()">Choose File</button>
+            </div>
+
+            <div class="file-info" id="fileInfo">
+                <h3>📄 File Loaded:</h3>
+                <p id="fileName"></p>
+                <p id="fileSize"></p>
+                <p id="rowCount"></p>
+            </div>
+
+            <div class="progress-bar" id="progressBar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+
+            <div class="status-message" id="statusMessage"></div>
+
+            <div class="stats-grid" id="statsGrid" style="display: none;">
+                <div class="stat-card">
+                    <h3 id="totalRecords">0</h3>
+                    <p>Total Records</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="nbRecords">0</h3>
+                    <p>New Business</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="cancelRecords">0</h3>
+                    <p>Cancellations</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="reinstatementRecords">0</h3>
+                    <p>Reinstatements</p>
+                </div>
+            </div>
+
+            <div id="downloadButtons" style="display: none; text-align: center; margin-top: 30px;">
+                <button class="btn btn-secondary" onclick="downloadDataset1()">
+                    📥 Download Dataset 1 (New Business)
+                </button>
+                <button class="btn btn-secondary" onclick="downloadDataset2()">
+                    📥 Download Dataset 2 (Cancellations/Reinstatements)
+                </button>
+                <button class="btn btn-danger" onclick="resetProcessor()">
+                    🔄 Process Another File
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let workbook = null;
+        let dataset1 = [];
+        let dataset2 = [];
+        let originalData = [];
+
+        // Admin column mappings
+        const adminColumns = {
+            admin3: ['Agent NCB', 'Agent NCB Fee'],
+            admin4: ['Dealer NCB', 'Dealer NCB Fee'],
+            admin9: ['Agent NCB Offset'],
+            admin10: ['Dealer NCB Offset']
+        };
+
+        // Dataset 1 columns (New Business)
+        const dataset1Columns = [
+            'Insurer', 'Product Type', 'Coverage Code', 'Dealer Number', 
+            'Dealer Name', 'Contract Number', 'Contract Sale Date', 
+            'Transaction Date', 'Last Name', 'Contract Term',
+            'Admin 3 Label', 'Admin 3 Amount', 'Admin 4 Label', 'Admin 4 Amount',
+            'Admin 9 Label', 'Admin 9 Amount', 'Admin 10 Label', 'Admin 10 Amount'
+        ];
+
+        // Dataset 2 columns (Cancellations/Reinstatements)
+        const dataset2Columns = [
+            'Insurer', 'Product Type', 'Coverage Code', 'Dealer Number',
+            'Dealer Name', 'Contract Number', 'Last Name', 'Contract Sale Date',
+            'Transaction Date', 'Cancellation Reason', 'Cancellation Factor',
+            'Number Days in Force',
+            'Admin 3 Label', 'Admin 3 Amount', 'Admin 4 Label', 'Admin 4 Amount',
+            'Admin 9 Label', 'Admin 9 Amount', 'Admin 10 Label', 'Admin 10 Amount'
+        ];
+
+        // Drag and drop functionality
+        const uploadSection = document.getElementById('uploadSection');
+        
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragging');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragging');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragging');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            
+            showStatus('info', 'Reading file...');
+            showProgress(10);
+
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    workbook = XLSX.read(data, {type: 'array'});
+                    
+                    // Display file info
+                    document.getElementById('fileName').textContent = file.name;
+                    document.getElementById('fileSize').textContent = `Size: ${(file.size / 1024).toFixed(2)} KB`;
+                    document.getElementById('fileInfo').classList.add('active');
+                    
+                    showProgress(30);
+                    processWorkbook();
+                    
+                } catch (error) {
+                    showStatus('error', 'Error reading file: ' + error.message);
+                    console.error('Error:', error);
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        function processWorkbook() {
+            try {
+                showStatus('info', 'Processing data...');
+                showProgress(40);
+
+                // Get the first sheet
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                
+                // Convert to JSON
+                originalData = XLSX.utils.sheet_to_json(worksheet, {raw: false, defval: ''});
+                
+                document.getElementById('rowCount').textContent = `Total Rows: ${originalData.length}`;
+                
+                showProgress(60);
+                
+                // Process the data
+                processNCBData();
+                
+                showProgress(100);
+                showStatus('success', 'Processing complete! You can now download the datasets.');
+                
+                // Show stats and download buttons
+                showStatistics();
+                document.getElementById('downloadButtons').style.display = 'block';
+                
+            } catch (error) {
+                showStatus('error', 'Error processing workbook: ' + error.message);
+                console.error('Error:', error);
+            }
+        }
+
+        function processNCBData() {
+            dataset1 = [];
+            dataset2 = [];
+            
+            originalData.forEach(row => {
+                // Find admin columns and their values
+                const admin3Amount = findAdminAmount(row, 3);
+                const admin4Amount = findAdminAmount(row, 4);
+                const admin9Amount = findAdminAmount(row, 9);
+                const admin10Amount = findAdminAmount(row, 10);
+                
+                const admin3Label = findAdminLabel(row, 3);
+                const admin4Label = findAdminLabel(row, 4);
+                const admin9Label = findAdminLabel(row, 9);
+                const admin10Label = findAdminLabel(row, 10);
+                
+                // Calculate sum
+                const sum = parseFloat(admin3Amount || 0) + 
+                           parseFloat(admin4Amount || 0) + 
+                           parseFloat(admin9Amount || 0) + 
+                           parseFloat(admin10Amount || 0);
+                
+                // Check if sum > 0
+                if (sum > 0) {
+                    const transactionType = findValue(row, ['Transaction Type', 'Trans Type', 'Type']);
+                    
+                    if (transactionType === 'NB' || transactionType === 'New Business') {
+                        // Dataset 1: New Business
+                        dataset1.push(createDataset1Row(row, admin3Label, admin3Amount, 
+                                                       admin4Label, admin4Amount,
+                                                       admin9Label, admin9Amount,
+                                                       admin10Label, admin10Amount));
+                    } else if (transactionType === 'C' || transactionType === 'R' || 
+                              transactionType === 'Cancellation' || transactionType === 'Reinstatement') {
+                        // Dataset 2: Cancellations and Reinstatements
+                        dataset2.push(createDataset2Row(row, admin3Label, admin3Amount,
+                                                       admin4Label, admin4Amount,
+                                                       admin9Label, admin9Amount,
+                                                       admin10Label, admin10Amount));
+                    }
+                }
+            });
+        }
+
+        function findAdminAmount(row, adminNumber) {
+            const patterns = [
+                `Admin ${adminNumber} Amount`,
+                `Admin${adminNumber} Amount`,
+                `Admin ${adminNumber}`,
+                `Admin${adminNumber}`
+            ];
+            
+            for (let pattern of patterns) {
+                if (row[pattern] !== undefined && row[pattern] !== '') {
+                    return row[pattern];
+                }
+            }
+            return '0';
+        }
+
+        function findAdminLabel(row, adminNumber) {
+            const patterns = [
+                `Admin ${adminNumber} Label`,
+                `Admin${adminNumber} Label`,
+                `Admin ${adminNumber} Name`,
+                `Admin${adminNumber} Name`
+            ];
+            
+            for (let pattern of patterns) {
+                if (row[pattern] !== undefined && row[pattern] !== '') {
+                    return row[pattern];
+                }
+            }
+            
+            // Return default labels based on admin number
+            if (adminNumber === 3) return 'Agent NCB';
+            if (adminNumber === 4) return 'Dealer NCB';
+            if (adminNumber === 9) return 'Agent NCB Offset';
+            if (adminNumber === 10) return 'Dealer NCB Offset';
+            
+            return '';
+        }
+
+        function findValue(row, possibleKeys) {
+            for (let key of possibleKeys) {
+                if (row[key] !== undefined && row[key] !== '') {
+                    return row[key];
+                }
+            }
+            return '';
+        }
+
+        function createDataset1Row(row, admin3Label, admin3Amount, admin4Label, admin4Amount,
+                                   admin9Label, admin9Amount, admin10Label, admin10Amount) {
+            return {
+                'Insurer': findValue(row, ['Insurer', 'Insurance Company', 'Ins Company']),
+                'Product Type': findValue(row, ['Product Type', 'Product', 'Prod Type']),
+                'Coverage Code': findValue(row, ['Coverage Code', 'Coverage', 'Cov Code']),
+                'Dealer Number': findValue(row, ['Dealer Number', 'Dealer No', 'Dlr Number']),
+                'Dealer Name': findValue(row, ['Dealer Name', 'Dealer', 'Dlr Name']),
+                'Contract Number': findValue(row, ['Contract Number', 'Contract No', 'Contract']),
+                'Contract Sale Date': findValue(row, ['Contract Sale Date', 'Sale Date', 'Sold Date']),
+                'Transaction Date': findValue(row, ['Activation Date', 'Trans Date', 'Transaction Date']),
+                'Last Name': findValue(row, ['Last Name', 'Customer Last Name', 'Surname']),
+                'Contract Term': findValue(row, ['Contract Term', 'Term', 'Duration']),
+                'Admin 3 Label': admin3Label,
+                'Admin 3 Amount': admin3Amount,
+                'Admin 4 Label': admin4Label,
+                'Admin 4 Amount': admin4Amount,
+                'Admin 9 Label': admin9Label,
+                'Admin 9 Amount': admin9Amount,
+                'Admin 10 Label': admin10Label,
+                'Admin 10 Amount': admin10Amount
+            };
+        }
+
+        function createDataset2Row(row, admin3Label, admin3Amount, admin4Label, admin4Amount,
+                                   admin9Label, admin9Amount, admin10Label, admin10Amount) {
+            const transType = findValue(row, ['Transaction Type', 'Trans Type', 'Type']);
+            const transDate = transType === 'R' || transType === 'Reinstatement' ?
+                            findValue(row, ['Reinstatement Date', 'Reinstate Date']) :
+                            findValue(row, ['Cancellation Date', 'Cancel Date']);
+                            
+            return {
+                'Insurer': findValue(row, ['Insurer', 'Insurance Company', 'Ins Company']),
+                'Product Type': findValue(row, ['Product Type', 'Product', 'Prod Type']),
+                'Coverage Code': findValue(row, ['Coverage Code', 'Coverage', 'Cov Code']),
+                'Dealer Number': findValue(row, ['Dealer Number', 'Dealer No', 'Dlr Number']),
+                'Dealer Name': findValue(row, ['Dealer Name', 'Dealer', 'Dlr Name']),
+                'Contract Number': findValue(row, ['Contract Number', 'Contract No', 'Contract']),
+                'Last Name': findValue(row, ['Last Name', 'Customer Last Name', 'Surname']),
+                'Contract Sale Date': findValue(row, ['Contract Sale Date', 'Sale Date', 'Sold Date']),
+                'Transaction Date': transDate,
+                'Cancellation Reason': findValue(row, ['Cancellation Reason', 'Cancel Reason', 'Reason']),
+                'Cancellation Factor': findValue(row, ['Cancellation Factor', 'Cancel Factor', 'Factor']),
+                'Number Days in Force': findValue(row, ['Number Days in Force', 'Days in Force', 'Days Active']),
+                'Admin 3 Label': admin3Label,
+                'Admin 3 Amount': admin3Amount,
+                'Admin 4 Label': admin4Label,
+                'Admin 4 Amount': admin4Amount,
+                'Admin 9 Label': admin9Label,
+                'Admin 9 Amount': admin9Amount,
+                'Admin 10 Label': admin10Label,
+                'Admin 10 Amount': admin10Amount
+            };
+        }
+
+        function showStatistics() {
+            const statsGrid = document.getElementById('statsGrid');
+            statsGrid.style.display = 'grid';
+            
+            document.getElementById('totalRecords').textContent = originalData.length;
+            document.getElementById('nbRecords').textContent = dataset1.length;
+            
+            const cancelCount = dataset2.filter(r => 
+                findValue(r, ['Transaction Type']) === 'C' || 
+                findValue(r, ['Transaction Type']) === 'Cancellation'
+            ).length;
+            
+            const reinstatementCount = dataset2.filter(r => 
+                findValue(r, ['Transaction Type']) === 'R' || 
+                findValue(r, ['Transaction Type']) === 'Reinstatement'
+            ).length;
+            
+            document.getElementById('cancelRecords').textContent = cancelCount;
+            document.getElementById('reinstatementRecords').textContent = reinstatementCount;
+        }
+
+        function downloadDataset1() {
+            if (dataset1.length === 0) {
+                showStatus('error', 'No New Business records found to download.');
+                return;
+            }
+            
+            const ws = XLSX.utils.json_to_sheet(dataset1);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'New Business');
+            
+            const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            XLSX.writeFile(wb, `NCB_Dataset1_NewBusiness_${date}.xlsx`);
+            
+            showStatus('success', `Downloaded ${dataset1.length} New Business records.`);
+        }
+
+        function downloadDataset2() {
+            if (dataset2.length === 0) {
+                showStatus('error', 'No Cancellation/Reinstatement records found to download.');
+                return;
+            }
+            
+            const ws = XLSX.utils.json_to_sheet(dataset2);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Cancellations_Reinstatements');
+            
+            const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            XLSX.writeFile(wb, `NCB_Dataset2_Cancellations_${date}.xlsx`);
+            
+            showStatus('success', `Downloaded ${dataset2.length} Cancellation/Reinstatement records.`);
+        }
+
+        function showStatus(type, message) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.className = `status-message ${type}`;
+            statusEl.textContent = message;
+            statusEl.style.display = 'block';
+        }
+
+        function showProgress(percent) {
+            const progressBar = document.getElementById('progressBar');
+            const progressFill = document.getElementById('progressFill');
+            
+            progressBar.classList.add('active');
+            progressFill.style.width = percent + '%';
+            progressFill.textContent = percent + '%';
+            
+            if (percent >= 100) {
+                setTimeout(() => {
+                    progressBar.classList.remove('active');
+                }, 1000);
+            }
+        }
+
+        function resetProcessor() {
+            // Reset all variables
+            workbook = null;
+            dataset1 = [];
+            dataset2 = [];
+            originalData = [];
+            
+            // Reset UI
+            document.getElementById('fileInput').value = '';
+            document.getElementById('fileInfo').classList.remove('active');
+            document.getElementById('statsGrid').style.display = 'none';
+            document.getElementById('downloadButtons').style.display = 'none';
+            document.getElementById('statusMessage').style.display = 'none';
+            document.getElementById('progressBar').classList.remove('active');
+            
+            showStatus('info', 'Ready to process another file.');
+        }
+    </script>
+</body>
+</html>
